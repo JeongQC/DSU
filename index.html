@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>병원 이용 한눈에 보기 · Hướng dẫn đi khám bệnh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+:root{
+  --bg:#F6F2EA; --card:#FFFDF8; --ink:#14233B; --muted:#5F6B7D; --line:#E4DDD0;
+  --blue:#1F5FA0; --blue-soft:#E1E9F2; --accent:#C9541F; --accent-fill:#EC7B42; --accent-soft:#FBE5D8;
+  --danger:#B3261E; --danger-soft:#FBE3E0; --on-dark:#F6F2EA;
+  --font:"Be Vietnam Pro","Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1B2E; --card:#172843; --ink:#F1ECE3; --muted:#A6B1C2; --line:#283A58;
+    --blue:#8DB8EA; --blue-soft:#1C3253; --accent:#F29463; --accent-fill:#EC7B42; --accent-soft:#3A2820;
+    --danger:#FF9A90; --danger-soft:#3A1F22; --on-dark:#F6F2EA;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1B2E; --card:#172843; --ink:#F1ECE3; --muted:#A6B1C2; --line:#283A58;
+  --blue:#8DB8EA; --blue-soft:#1C3253; --accent:#F29463; --accent-fill:#EC7B42; --accent-soft:#3A2820;
+  --danger:#FF9A90; --danger-soft:#3A1F22; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);
+  display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;
+  -webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:break-word;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:#14233B}
+button,a{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent-fill);outline-offset:2px;border-radius:6px}
+.ko{font-family:"Noto Sans KR",var(--font)}
+.sub{display:block;color:var(--muted);font-size:.9em;margin-top:2px}
+
+/* ── 상단 바 ── */
+.bar{background:#14233B;color:var(--on-dark);padding:12px 18px 10px;position:relative;z-index:5}
+.bar-in{max-width:640px;margin:0 auto}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.brand b{font-size:1rem;font-weight:600;letter-spacing:-.01em}
+.brand span{font-size:.78rem;opacity:.7}
+.tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;border:1px solid rgba(246,242,234,.28);background:transparent;color:var(--on-dark);
+  border-radius:999px;padding:6px 12px;font-size:.82rem;cursor:pointer;white-space:nowrap;line-height:1.2}
+.tab small{display:block;font-size:.68rem;opacity:.75}
+.tab[aria-current="true"]{background:var(--on-dark);color:#14233B;border-color:var(--on-dark)}
+
+/* ── 슬라이드 ── */
+.deck{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0;overscroll-behavior-x:contain}
+.deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;min-height:0;padding:22px 18px 28px}
+.slide-in{max-width:640px;margin:0 auto}
+.kicker{font-size:.8rem;color:var(--blue);font-weight:600;margin:0 0 6px}
+h2{font-size:clamp(1.45rem,5.6vw,1.9rem);line-height:1.22;margin:0;letter-spacing:-.02em;font-weight:700}
+h2 .sub{font-size:.62em;font-weight:500;margin-top:4px}
+.lead{color:var(--muted);font-size:.95rem;line-height:1.55;margin:10px 0 18px}
+.lead .ko{display:block}
+
+/* 표지 */
+.cover{min-height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:22px}
+.cover h1{font-size:clamp(2.1rem,9.5vw,3.1rem);line-height:1.08;letter-spacing:-.035em;margin:6px 0 0;font-weight:700}
+.cover h1 .ko{display:block;font-size:.5em;letter-spacing:-.02em;font-weight:700;color:var(--blue);margin-top:12px;line-height:1.3}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.steps button{width:100%;display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;text-align:left;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+.steps .n{width:42px;height:42px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700;font-size:1.05rem}
+.steps b{display:block;font-weight:600;font-size:1.02rem}
+.steps .chev{color:var(--muted)}
+.sos{display:flex;align-items:center;gap:14px;background:var(--danger-soft);color:var(--danger);border-radius:14px;padding:14px 16px;text-decoration:none}
+.sos strong{font-size:1.9rem;font-weight:700;letter-spacing:-.02em}
+.sos span{font-size:.86rem;line-height:1.45}
+
+/* 증상 카드 */
+.sym-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:8px}
+.sym{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;cursor:pointer;min-height:86px;display:flex;flex-direction:column;gap:4px}
+.sym .em{font-size:1.4rem;line-height:1}
+.sym b{font-weight:600;font-size:.95rem;line-height:1.3}
+.sym .sub{font-size:.8rem;margin:0}
+.sym[aria-pressed="true"]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--blue-soft)}
+.answer{margin-top:14px;background:#14233B;color:var(--on-dark);border-radius:18px;padding:18px;display:none}
+.answer.on{display:block;animation:pop .22s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.answer .go{font-size:.85rem;opacity:.75;margin:0}
+.answer .dept{font-size:clamp(1.9rem,8vw,2.5rem);font-weight:700;letter-spacing:-.03em;margin:4px 0 0;line-height:1.1}
+.answer .dept-ko{font-family:"Noto Sans KR",var(--font);font-size:1.15rem;color:#F7B48E;font-weight:700;margin:6px 0 14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:10px 16px;font-size:.9rem;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid transparent;line-height:1.25}
+.btn small{font-weight:400;opacity:.8}
+.btn-solid{background:var(--accent-fill);color:#fff}
+.btn-ghost{border-color:rgba(246,242,234,.4);color:var(--on-dark);background:transparent}
+.btn-line{border-color:var(--line);background:var(--card);color:var(--ink)}
+.note{font-size:.84rem;color:var(--muted);line-height:1.5;margin:14px 0 0;padding-left:12px;border-left:3px solid var(--line)}
+.warn{margin-top:14px;background:var(--danger-soft);color:var(--danger);border-radius:12px;padding:12px 14px;font-size:.86rem;line-height:1.5}
+.warn a{font-weight:700}
+
+/* 지도 */
+.filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -18px 10px;padding:0 18px}
+.filters::-webkit-scrollbar{display:none}
+.filters button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:.84rem;cursor:pointer;line-height:1.2}
+.filters button small{color:var(--muted);margin-left:4px}
+.filters button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.filters button[aria-pressed="true"] small{color:rgba(255,255,255,.8)}
+.mapwrap{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+#map{height:min(46vh,380px);min-height:260px;touch-action:none;background:#E8E4DA}
+.locate{position:absolute;right:10px;bottom:10px;z-index:500;border:0;border-radius:999px;background:#14233B;color:#F6F2EA;padding:9px 14px;font-size:.84rem;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(20,35,59,.25)}
+.mapmsg{font-size:.8rem;color:var(--muted);margin:8px 0 0;min-height:1.2em}
+.pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--pc,#1F5FA0);border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);display:grid;place-items:center}
+.pin span{transform:rotate(45deg);color:#fff;font-size:12px;font-weight:700;font-family:"Noto Sans KR",sans-serif}
+.pin.sel{outline:3px solid #EC7B42;outline-offset:1px}
+.school{background:#14233B;color:#F6F2EA;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);font-family:"Noto Sans KR",sans-serif;transform:translate(-50%,-50%);display:inline-block}
+.me{width:16px;height:16px;border-radius:50%;background:#2F80ED;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,237,.25)}
+.leaflet-popup-content{margin:12px 14px;font-family:var(--font);color:#14233B;min-width:200px}
+.pop h4{margin:0;font-size:15px;font-family:"Noto Sans KR",sans-serif}
+.pop p{margin:4px 0 0;font-size:12.5px;color:#5F6B7D;line-height:1.45}
+.pop .pbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pop .pbtns a{font-size:12px;font-weight:600;text-decoration:none;border-radius:999px;padding:6px 10px;background:#E1E9F2;color:#1F5FA0}
+.pop .pbtns a.pri{background:#EC7B42;color:#fff}
+.hosp li.sel{border-color:var(--accent-fill);box-shadow:inset 0 0 0 1px var(--accent-fill)}
+.hosp li button.hname{all:unset;cursor:pointer;display:block}
+.hosp li button.hname:focus-visible{outline:3px solid var(--accent-fill);border-radius:6px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:16px;font-size:.88rem;color:var(--muted);line-height:1.5}
+.empty a{color:var(--blue);font-weight:600}
+
+/* 병원 목록 */
+.hosp{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.hosp li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:start}
+.hosp h3{margin:0;font-size:1.02rem;font-weight:600;font-family:"Noto Sans KR",var(--font)}
+.hosp .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:.76rem;border-radius:999px;padding:3px 9px;background:var(--blue-soft);color:var(--blue);font-weight:500}
+.chip.ex{background:var(--accent-soft);color:var(--accent)}
+.chip.vn{background:#14233B;color:var(--on-dark)}
+.hosp .dvi{display:block;font-size:.84rem;color:var(--muted);margin-top:2px;font-family:var(--font)}
+.maplink{font-size:.82rem;color:var(--blue);font-weight:600;text-decoration:none;white-space:nowrap;padding:4px 0}
+h3.sec{font-size:.95rem;margin:22px 0 10px;font-weight:600}
+h3.sec .sub{display:inline;margin-left:6px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips a{font-size:.86rem;text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px}
+.chips a small{color:var(--muted)}
+
+/* 예약 */
+.two{display:grid;gap:10px}
+@media (min-width:560px){.two{grid-template-columns:1fr 1fr}}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.opt .tag{display:inline-block;font-size:.78rem;font-weight:600;border-radius:999px;padding:3px 10px;margin-bottom:10px}
+.opt.easy .tag{background:var(--blue-soft);color:var(--blue)}
+.opt.hard .tag{background:var(--accent-soft);color:var(--accent)}
+.opt h3{margin:0;font-size:1.08rem;font-weight:600;line-height:1.35}
+.opt p{margin:8px 0 0;font-size:.88rem;line-height:1.5;color:var(--muted)}
+
+/* 말하기 문장 */
+.phrases{display:grid;gap:8px}
+.ph{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
+.ph .k{font-family:"Noto Sans KR",var(--font);font-weight:700;font-size:1.08rem;letter-spacing:-.01em}
+.ph .v{display:block;color:var(--muted);font-size:.86rem;margin-top:2px}
+.ph .zoom{width:34px;height:34px;border-radius:50%;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center}
+.ph:active{transform:scale(.99)}
+.group{margin-top:20px}
+.group:first-of-type{margin-top:0}
+.group h3{font-size:.92rem;margin:0 0 8px;font-weight:600}
+.group h3 .sub{display:inline;margin-left:6px;font-weight:400}
+
+/* 체크리스트 */
+.check{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.check label{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer}
+.check input{appearance:none;-webkit-appearance:none;width:26px;height:26px;border:2px solid var(--blue);border-radius:50%;margin:0;display:grid;place-items:center;cursor:pointer}
+.check input:checked{background:var(--blue)}
+.check input:checked::after{content:"";width:10px;height:6px;border:2.5px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.check b{font-weight:600;font-size:1rem;display:block}
+.check em{font-style:normal;display:block;font-size:.8rem;color:var(--accent);margin-top:5px;line-height:1.45}
+.flow{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;counter-reset:f}
+.flow li{counter-increment:f;background:var(--blue-soft);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:.84rem;line-height:1.3}
+.flow li::before{content:counter(f);font-weight:700;color:var(--blue);margin-right:6px}
+.flow li small{display:block;color:var(--muted);font-size:.74rem}
+
+/* 도움 */
+.help{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.help a,.help .off{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.help .num{font-size:1.35rem;font-weight:700;color:var(--blue);min-width:4.6em;letter-spacing:-.02em}
+.help .num.red{color:var(--danger)}
+.help b{font-weight:600;display:block;font-size:.98rem}
+.help .sub{font-size:.82rem}
+.help .off{opacity:.6}
+.credit{font-size:.76rem;color:var(--muted);margin-top:22px;line-height:1.5}
+
+/* ── 하단 페이저 ── */
+.pager{background:var(--bg);border-top:1px solid var(--line);padding:10px 14px}
+.pager-in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.pbtn{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 14px;cursor:pointer;font-size:.88rem;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.pbtn:disabled{opacity:.35;cursor:default}
+.pbtn.next{justify-self:end;background:#14233B;color:var(--on-dark);border-color:#14233B}
+.dots{display:flex;gap:6px}
+.dots button{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:var(--line);cursor:pointer}
+.dots button[aria-current="true"]{background:var(--accent-fill);width:22px;border-radius:999px}
+
+/* ── 보여 주기 모드 ── */
+.show{position:fixed;inset:0;z-index:50;background:#FFFDF8;color:#14233B;display:none;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) 22px calc(env(safe-area-inset-bottom,0px) + 22px)}
+.show.on{display:flex}
+.show-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.show-top p{margin:0;font-size:.86rem;color:#5F6B7D;line-height:1.4}
+.show-close{border:0;background:#14233B;color:#F6F2EA;border-radius:999px;padding:10px 18px;font-weight:600;cursor:pointer;font-size:.92rem;white-space:nowrap}
+.show-body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;max-width:760px;margin:0 auto;width:100%}
+.show-to{font-family:"Noto Sans KR",var(--font);font-size:1rem;color:#1F5FA0;font-weight:500;margin:0}
+.show-ko{font-family:"Noto Sans KR",var(--font);font-weight:800;font-size:clamp(2.3rem,11vw,4.6rem);line-height:1.18;letter-spacing:-.035em;margin:0;word-break:keep-all}
+.show-vi{font-size:clamp(1.05rem,4.4vw,1.4rem);color:#5F6B7D;margin:0;padding-top:18px;border-top:2px solid #EC7B42;line-height:1.45}
+
+@media (prefers-reduced-motion:reduce){.answer.on{animation:none}.deck{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand"><b>Hướng dẫn đi bệnh viện</b><span class="ko">병원 이용 안내</span></div>
+    <nav class="tabs" aria-label="Các bước">
+      <button class="tab" data-go="find">Tìm<small class="ko">찾기</small></button>
+      <button class="tab" data-go="book">Đặt lịch<small class="ko">예약</small></button>
+      <button class="tab" data-go="register">Đăng ký<small class="ko">접수</small></button>
+      <button class="tab" data-go="visit">Khám<small class="ko">진료</small></button>
+      <button class="tab" data-go="help">Trợ giúp<small class="ko">도움</small></button>
+    </nav>
+  </div>
+</header>
+
+<main class="deck" id="deck">
+
+  <!-- 1. 표지 -->
+  <section class="slide" id="home" aria-label="Trang đầu">
+    <div class="slide-in cover">
+      <div>
+        <p class="kicker">Dành cho tân sinh viên Việt Nam tại Busan</p>
+        <h1>Bị ốm cũng không lo đi bệnh viện<span class="ko">아플 때 병원 이용 한눈에 보기</span></h1>
+        <p class="lead">4 bước từ tìm bệnh viện đến lúc khám, kèm câu tiếng Hàn để đưa cho bác sĩ xem.<span class="ko">병원 찾기부터 진료까지, 병원에서 그대로 보여 줄 한국어 문장과 함께</span></p>
+      </div>
+      <ol class="steps">
+        <li><button data-go="find"><span class="n">1</span><span><b>Tìm bệnh viện</b><span class="sub ko">병원 찾기 · 증상별 진료과</span></span><span class="chev" aria-hidden="true">›</span></button></li>
+        <li><button data-go="book"><span class="n">2</span><span><b>Đặt lịch khám</b><span class="sub ko">예약하기</span></span><span class="chev" aria-hidden="true">›</span></button></li>
+        <li><button data-go="register"><span class="n">3</span><span><b>Đăng ký khám</b><span class="sub ko">접수하기 · 준비물</span></span><span class="chev" aria-hidden="true">›</span></button></li>
+        <li><button data-go="visit"><span class="n">4</span><span><b>Khám bệnh</b><span class="sub ko">진료받기 · 증상 표현</span></span><span class="chev" aria-hidden="true">›</span></button></li>
+      </ol>
+      <a class="sos" href="tel:119"><strong>119</strong><span>Khó thở, đau ngực, ngất, chảy máu nhiều: gọi ngay 119.<br><span class="ko">위급하면 바로 119에 전화하세요</span></span></a>
+    </div>
+  </section>
+
+  <!-- 2. 증상별 진료과 카드 -->
+  <section class="slide" id="find" aria-label="Tìm khoa theo triệu chứng">
+    <div class="slide-in">
+      <p class="kicker">Bước 1 · Tìm bệnh viện</p>
+      <h2>Bạn bị đau ở đâu?<span class="sub ko">어디가 아파요?</span></h2>
+      <p class="lead">Chọn triệu chứng để xem nên đi khoa nào.<span class="ko">증상을 누르면 가야 할 진료과가 나와요</span></p>
+      <div class="sym-grid" id="symGrid"></div>
+      <div class="answer" id="answer" aria-live="polite"></div>
+      <p class="note">Bệnh thông thường thì phòng khám nhỏ gần trường (○○의원) là đủ. Không cần đến bệnh viện lớn.<br><span class="ko">가벼운 병은 학교 근처 동네 의원이면 충분해요</span></p>
+      <div class="warn">Khó thở, đau ngực, ngất, chảy máu không ngừng: <a href="tel:119">gọi 119</a> hoặc đến phòng cấp cứu (응급실).</div>
+    </div>
+  </section>
+
+  <!-- 3. 학교 근처 병원 + 지도 -->
+  <section class="slide" id="hospitals" aria-label="Bản đồ bệnh viện gần trường">
+    <div class="slide-in">
+      <p class="kicker">Bước 1 · Tìm bệnh viện</p>
+      <h2>Bản đồ bệnh viện gần trường<span class="sub ko">학교 근처 병원 지도</span></h2>
+      <p class="lead">Chọn khoa, bấm vào điểm trên bản đồ để xem đường đi.<span class="ko">진료과를 고르고 지도 핀을 누르면 길찾기가 나와요</span></p>
+      <div class="filters" id="filters" role="group" aria-label="Lọc theo khoa"></div>
+      <div class="mapwrap">
+        <div id="map" role="region" aria-label="Bản đồ 지도"></div>
+        <button class="locate" id="locate">Vị trí của tôi · 내 위치</button>
+      </div>
+      <p class="mapmsg" id="mapmsg" aria-live="polite"></p>
+      <ul class="hosp" id="hospList"></ul>
+      <h3 class="sec">Không thấy? Tìm thêm trên Kakao Map<span class="sub ko">카카오맵에서 더 찾기</span></h3>
+      <div class="chips" id="mapChips"></div>
+      <p class="note">Thông tin do nhóm sinh viên kiểm tra trực tiếp. Hãy gọi điện xác nhận giờ khám trước khi đi.<br><span class="ko">팀원이 직접 확인한 정보예요. 가기 전에 진료 시간을 전화로 확인하세요</span></p>
+    </div>
+  </section>
+
+  <!-- 4. 예약하기 -->
+  <section class="slide" id="book" aria-label="Đặt lịch khám">
+    <div class="slide-in">
+      <p class="kicker">Bước 2 · Đặt lịch khám</p>
+      <h2>Có cần đặt lịch không?<span class="sub ko">예약이 필요할까요?</span></h2>
+      <div class="two" style="margin-top:18px">
+        <div class="opt easy">
+          <span class="tag">Không cần hẹn</span>
+          <h3>Phòng khám nhỏ<span class="sub ko">동네 의원 (○○의원)</span></h3>
+          <p>Đến trực tiếp là được. Nhiều nơi nghỉ trưa khoảng 13–14 giờ.<br><span class="ko">예약 없이 바로 가요. 점심시간(13~14시쯤)에는 쉬는 곳이 많아요</span></p>
+        </div>
+        <div class="opt hard">
+          <span class="tag">Cần hẹn trước</span>
+          <h3>Bệnh viện lớn<span class="sub ko">대학병원 · 큰 병원</span></h3>
+          <p>Cần đặt lịch và giấy giới thiệu (진료의뢰서) từ phòng khám nhỏ. Không có giấy này thì tiền khám cao hơn nhiều.<br><span class="ko">예약 + 동네 의원의 진료의뢰서가 필요해요</span></p>
+        </div>
+      </div>
+      <h3 class="sec">Câu dùng khi gọi điện hoặc đến quầy<span class="sub ko">예약할 때 쓰는 문장</span></h3>
+      <div class="phrases" id="bookPhrases"></div>
+    </div>
+  </section>
+
+  <!-- 5. 접수하기 -->
+  <section class="slide" id="register" aria-label="Đăng ký khám">
+    <div class="slide-in">
+      <p class="kicker">Bước 3 · Đăng ký khám</p>
+      <h2>Mang theo gì khi đi khám?<span class="sub ko">무엇을 가져가요?</span></h2>
+      <p class="lead">Đánh dấu trước khi ra khỏi nhà.<span class="ko">집에서 나가기 전에 체크하세요</span></p>
+      <ul class="check" id="checklist"></ul>
+      <h3 class="sec">Thứ tự ở bệnh viện<span class="sub ko">병원에서의 순서</span></h3>
+      <ol class="flow">
+        <li>Đăng ký<small class="ko">접수</small></li>
+        <li>Chờ gọi tên<small class="ko">대기</small></li>
+        <li>Khám<small class="ko">진료</small></li>
+        <li>Thanh toán<small class="ko">수납</small></li>
+        <li>Nhà thuốc<small class="ko">처방전 들고 약국</small></li>
+      </ol>
+      <h3 class="sec">Câu nói ở quầy đăng ký<span class="sub ko">접수 창구에서</span></h3>
+      <div class="phrases" id="regPhrases"></div>
+    </div>
+  </section>
+
+  <!-- 6. 진료받기 -->
+  <section class="slide" id="visit" aria-label="Khám bệnh">
+    <div class="slide-in">
+      <p class="kicker">Bước 4 · Khám bệnh</p>
+      <h2>Nói triệu chứng bằng tiếng Hàn<span class="sub ko">증상을 한국어로 보여 주세요</span></h2>
+      <p class="lead">Bấm vào câu để phóng to, rồi đưa màn hình cho bác sĩ xem.<span class="ko">문장을 누르면 크게 보여요. 화면을 의사 선생님께 보여 주세요</span></p>
+      <div id="visitGroups"></div>
+    </div>
+  </section>
+
+  <!-- 7. 도움 -->
+  <section class="slide" id="help" aria-label="Trợ giúp">
+    <div class="slide-in">
+      <p class="kicker">Khi cần giúp đỡ</p>
+      <h2>Gọi ở đâu khi khó khăn?<span class="sub ko">도움이 필요할 때</span></h2>
+      <ul class="help" style="margin-top:18px" id="helpList"></ul>
+      <p class="credit">Dự án môn Kinh doanh toàn cầu, Đại học Dongseo. Bản dịch tiếng Việt do sinh viên Việt Nam kiểm tra.<br><span class="ko">동서대학교 글로벌경영 프로젝트 · 진료과 안내는 일반적인 기준이며, 정확한 진단은 병원에서 받으세요</span></p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="pager" aria-label="Chuyển trang">
+  <div class="pager-in">
+    <button class="pbtn prev" id="prev"><span aria-hidden="true">‹</span>Trước</button>
+    <div class="dots" id="dots"></div>
+    <button class="pbtn next" id="next">Tiếp<span aria-hidden="true">›</span></button>
+  </div>
+</nav>
+
+<div class="show" id="show" role="dialog" aria-modal="true" aria-labelledby="showKo">
+  <div class="show-top">
+    <p>Đưa màn hình này cho bác sĩ hoặc nhân viên xem</p>
+    <button class="show-close" id="showClose">Đóng · 닫기</button>
+  </div>
+  <div class="show-body">
+    <p class="show-to">외국인 환자입니다. 이 문장을 봐 주세요.</p>
+    <p class="show-ko" id="showKo"></p>
+    <p class="show-vi" id="showVi" lang="vi"></p>
+  </div>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="data/hospitals.js"></script>
+<script>
+/* 병원·학교·구글폼 정보는 data/hospitals.js 에서 수정하세요 */
+const AREA = SITE.area;
+const FEEDBACK_URL = SITE.feedbackUrl;
+
+const SYMPTOMS = [
+  { em:"🤒", vi:"Cảm, sốt, ho", ko:"감기 · 열 · 기침", dept:"내과", deptVi:"Nội khoa", sayKo:"열이 나고 기침을 해요.", sayVi:"Tôi bị sốt và ho." },
+  { em:"🤢", vi:"Đau bụng, tiêu chảy", ko:"배 아픔 · 설사", dept:"내과", deptVi:"Nội khoa", sayKo:"배가 아프고 설사를 해요.", sayVi:"Tôi bị đau bụng và tiêu chảy." },
+  { em:"👂", vi:"Họng, mũi, tai", ko:"목 · 코 · 귀", dept:"이비인후과", deptVi:"Tai Mũi Họng", sayKo:"목이 아프고 코가 막혀요.", sayVi:"Tôi bị đau họng và nghẹt mũi." },
+  { em:"🩹", vi:"Ngứa, nổi mẩn da", ko:"피부 가려움 · 두드러기", dept:"피부과", deptVi:"Da liễu", sayKo:"피부가 가렵고 빨갛게 올라왔어요.", sayVi:"Da tôi bị ngứa và nổi mẩn đỏ." },
+  { em:"🦵", vi:"Bị thương, bong gân, đau lưng", ko:"다침 · 삠 · 허리 통증", dept:"정형외과", deptVi:"Chấn thương chỉnh hình", sayKo:"넘어져서 다쳤어요.", sayVi:"Tôi bị ngã và bị thương." },
+  { em:"🦷", vi:"Đau răng, lợi", ko:"이 · 잇몸", dept:"치과", deptVi:"Nha khoa", sayKo:"이가 아파요.", sayVi:"Tôi bị đau răng." },
+  { em:"👁️", vi:"Đỏ mắt, đau mắt", ko:"눈 충혈 · 눈 아픔", dept:"안과", deptVi:"Nhãn khoa (Mắt)", sayKo:"눈이 빨갛고 아파요.", sayVi:"Mắt tôi bị đỏ và đau." },
+  { em:"🌸", vi:"Kinh nguyệt, sức khỏe phụ nữ", ko:"생리 · 여성 건강", dept:"산부인과", deptVi:"Sản phụ khoa", sayKo:"생리통이 심해요.", sayVi:"Tôi bị đau bụng kinh nhiều." },
+  { em:"🌙", vi:"Mất ngủ, căng thẳng", ko:"잠을 못 자요 · 마음이 힘들어요", dept:"정신건강의학과", deptVi:"Sức khỏe tâm thần", sayKo:"잠을 잘 못 자고 마음이 힘들어요.", sayVi:"Tôi bị mất ngủ và thấy rất căng thẳng." }
+];
+
+const BOOK = [
+  ["예약하고 싶어요.", "Tôi muốn đặt lịch khám."],
+  ["오늘 진료 받을 수 있어요?", "Hôm nay tôi có thể khám được không?"],
+  ["몇 시까지 가면 돼요?", "Tôi nên đến trước mấy giờ?"],
+  ["외국인이에요. 천천히 말해 주세요.", "Tôi là người nước ngoài. Xin nói chậm giúp tôi."]
+];
+
+const CHECK = [
+  { id:"arc", vi:"Thẻ cư trú (ARC) hoặc hộ chiếu", ko:"외국인등록증 또는 여권", em:"Từ tháng 5/2024, bệnh viện bắt buộc kiểm tra giấy tờ tùy thân. · 2024년 5월부터 신분증 확인 필수" },
+  { id:"ins", vi:"Kiểm tra bảo hiểm y tế", ko:"건강보험 가입 확인" },
+  { id:"card", vi:"Thẻ thanh toán", ko:"결제 카드" },
+  { id:"med", vi:"Thuốc đang uống (chụp ảnh cũng được)", ko:"먹고 있는 약 (사진도 OK)" }
+];
+
+const REG = [
+  ["처음 왔어요.", "Tôi đến lần đầu."],
+  ["진료 받으러 왔어요.", "Tôi đến để khám bệnh."],
+  ["외국인등록증 여기 있어요.", "Đây là thẻ cư trú của tôi."]
+];
+
+const VISIT = [
+  { vi:"Đau ở đâu?", ko:"어디가 아파요?", items:[
+    ["배가 아파요.","Tôi bị đau bụng."],["머리가 아파요.","Tôi bị đau đầu."],
+    ["목이 아파요.","Tôi bị đau họng."],["열이 나요.","Tôi bị sốt."],
+    ["기침이 나요.","Tôi bị ho."],["토했어요.","Tôi bị nôn."],
+    ["설사를 해요.","Tôi bị tiêu chảy."],["어지러워요.","Tôi bị chóng mặt."]
+  ]},
+  { vi:"Đau như thế nào?", ko:"어떻게 아파요?", items:[
+    ["콕콕 찌르듯이 아파요.","Đau nhói như kim châm."],["쓰리고 따가워요.","Đau rát."],
+    ["속이 더부룩해요.","Bụng đầy hơi, khó tiêu."],["계속 아파요.","Đau liên tục."],
+    ["아팠다가 괜찮았다가 해요.","Lúc đau lúc không."]
+  ]},
+  { vi:"Từ khi nào?", ko:"언제부터요?", items:[
+    ["오늘부터요.","Từ hôm nay."],["어제부터요.","Từ hôm qua."],
+    ["3일 전부터요.","Từ 3 ngày trước."],["일주일 전부터요.","Từ 1 tuần trước."]
+  ]},
+  { vi:"Hỏi bác sĩ", ko:"질문하기", items:[
+    ["다시 한 번 설명해 주세요.","Xin giải thích lại một lần nữa."],
+    ["종이에 써 주실 수 있어요?","Bác sĩ viết ra giấy giúp tôi được không?"],
+    ["번역 앱을 써도 될까요?","Tôi dùng ứng dụng dịch được không?"],
+    ["약은 하루에 몇 번 먹어요?","Mỗi ngày tôi uống thuốc mấy lần?"],
+    ["알레르기가 있어요.","Tôi bị dị ứng."]
+  ]}
+];
+
+const HELP = [
+  { num:"119", red:true, href:"tel:119", vi:"Cấp cứu, xe cứu thương", ko:"응급 · 구급차 (통역 연결 가능)" },
+  { num:"1345", href:"tel:1345", vi:"Trung tâm hỗ trợ người nước ngoài, có tiếng Việt", ko:"외국인종합안내센터 · 베트남어 상담" },
+  { num:"1577-1366", href:"tel:15771366", vi:"Tổng đài Danuri, tiếng Việt, 24 giờ", ko:"다누리콜센터 · 베트남어 · 24시간" },
+  { num:"e-gen", href:"https://www.e-gen.or.kr", vi:"Tìm bệnh viện, nhà thuốc mở cửa ban đêm và ngày lễ", ko:"응급의료포털 · 밤·휴일 문 연 병원·약국" }
+];
+
+/* ── 렌더링 ── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mapUrl = q => "https://map.kakao.com/?q=" + encodeURIComponent(q);
+const ZOOM = '<span class="zoom" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span>';
+
+function phraseBtn([ko, vi]){
+  return `<button class="ph" data-ko="${esc(ko)}" data-vi="${esc(vi)}"><span><span class="k">${esc(ko)}</span><span class="v" lang="vi">${esc(vi)}</span></span>${ZOOM}</button>`;
+}
+
+$("#symGrid").innerHTML = SYMPTOMS.map((s,i) =>
+  `<button class="sym" aria-pressed="false" data-i="${i}"><span class="em" aria-hidden="true">${s.em}</span><b>${esc(s.vi)}</b><span class="sub ko">${esc(s.ko)}</span></button>`
+).join("");
+
+$("#symGrid").addEventListener("click", e => {
+  const b = e.target.closest(".sym"); if(!b) return;
+  document.querySelectorAll(".sym").forEach(x => x.setAttribute("aria-pressed", x === b));
+  const s = SYMPTOMS[b.dataset.i];
+  const a = $("#answer");
+  a.innerHTML = `
+    <p class="go">Bạn nên đến</p>
+    <p class="dept">${esc(s.deptVi)}</p>
+    <p class="dept-ko">${esc(s.dept)}에 가세요</p>
+    <div class="btns">
+      <button class="btn btn-solid" data-ko="${esc(s.sayKo)}" data-vi="${esc(s.sayVi)}">Câu nói cho bác sĩ <small class="ko">문장 보여 주기</small></button>
+      <button class="btn btn-ghost" data-map="${esc(s.dept)}">Xem bản đồ <small class="ko">근처 ${esc(s.dept)} 지도</small></button>
+    </div>`;
+  a.classList.remove("on"); void a.offsetWidth; a.classList.add("on");
+  a.scrollIntoView({block:"nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+});
+
+const MAPDEPTS = [["내과","Nội khoa"],["이비인후과","Tai Mũi Họng"],["피부과","Da liễu"],["정형외과","Chỉnh hình"],["치과","Nha khoa"],["안과","Mắt"],["산부인과","Sản phụ khoa"],["약국","Nhà thuốc"]];
+$("#mapChips").innerHTML = MAPDEPTS.map(([k,v]) =>
+  `<a href="${mapUrl(AREA + " " + k)}" target="_blank" rel="noopener">${esc(v)} <small class="ko">${esc(k)}</small></a>`).join("");
+
+$("#bookPhrases").innerHTML = BOOK.map(phraseBtn).join("");
+$("#regPhrases").innerHTML = REG.map(phraseBtn).join("");
+$("#visitGroups").innerHTML = VISIT.map(g =>
+  `<div class="group"><h3>${esc(g.vi)}<span class="sub ko">${esc(g.ko)}</span></h3><div class="phrases">${g.items.map(phraseBtn).join("")}</div></div>`).join("");
+
+let checked = {};
+try { checked = JSON.parse(localStorage.getItem("hg-check") || "{}") || {}; } catch(e) { checked = {}; }
+$("#checklist").innerHTML = CHECK.map(c => `
+  <li><label><input type="checkbox" data-id="${c.id}" ${checked[c.id] ? "checked" : ""}>
+  <span><b>${esc(c.vi)}</b><span class="sub ko">${esc(c.ko)}</span>${c.em ? `<em>${esc(c.em)}</em>` : ""}</span></label></li>`).join("");
+$("#checklist").addEventListener("change", e => {
+  const i = e.target.closest("input"); if(!i) return;
+  checked[i.dataset.id] = i.checked;
+  try { localStorage.setItem("hg-check", JSON.stringify(checked)); } catch(err) {}
+});
+
+$("#helpList").innerHTML = HELP.map(h => `
+  <li><a href="${h.href}" ${h.href.startsWith("http") ? 'target="_blank" rel="noopener"' : ''}>
+    <span class="num ${h.red ? "red" : ""}">${esc(h.num)}</span>
+    <span><b>${esc(h.vi)}</b><span class="sub ko">${esc(h.ko)}</span></span></a></li>`).join("") +
+  (FEEDBACK_URL
+    ? `<li><a href="${esc(FEEDBACK_URL)}" target="_blank" rel="noopener"><span class="num">✎</span><span><b>Gửi ý kiến, báo thông tin sai</b><span class="sub ko">의견 보내기 · 틀린 정보 제보</span></span></a></li>`
+    : `<li><div class="off"><span class="num">✎</span><span><b>Gửi ý kiến (sắp có)</b><span class="sub ko">의견 보내기 · 설문 링크 준비 중</span></span></div></li>`);
+
+/* ── 병원 지도 (Leaflet + OpenStreetMap) ── */
+const DEPT_VI = {"내과":"Nội khoa","이비인후과":"Tai Mũi Họng","피부과":"Da liễu","정형외과":"Chấn thương chỉnh hình","치과":"Nha khoa","안과":"Nhãn khoa","산부인과":"Sản phụ khoa","정신건강의학과":"Sức khỏe tâm thần","가정의학과":"Y học gia đình","소아청소년과":"Nhi khoa","약국":"Nhà thuốc"};
+const BOOK_TXT = { walkin:["Không cần hẹn","예약 없이 방문"], recommended:["Nên hẹn trước","예약 권장"], required:["Cần hẹn trước","예약 필수"] };
+const H = (typeof HOSPITALS !== "undefined" ? HOSPITALS : []).map((h, i) => ({ ...h, i, depts: Array.isArray(h.dept) ? h.dept : [h.dept] }));
+const deptVi = d => DEPT_VI[d] || d;
+const kakaoTo = h => `https://map.kakao.com/link/to/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
+const googleTo = h => `https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=walking`;
+let filter = "all", selected = -1, map = null, markers = [], meMarker = null;
+let origin = { lat: SITE.school.lat, lng: SITE.school.lng, me: false };
+
+function distM(a, b){
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const q = Math.sin(dLat/2)**2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(q));
+}
+function walk(h){
+  const m = distM(origin, h), min = Math.max(1, Math.round(m * 1.3 / 67));
+  return { m, txt: `${origin.me ? "Từ chỗ bạn" : "Từ trường"} ~${min} phút đi bộ · ${origin.me ? "내 위치" : "학교"}에서 도보 약 ${min}분` };
+}
+function pinIcon(h, sel){
+  const c = h.depts[0] === "약국" ? "#2E8B57" : "#1F5FA0";
+  return L.divIcon({ className:"", iconSize:[30,30], iconAnchor:[15,30], popupAnchor:[0,-28],
+    html:`<div class="pin${sel ? " sel" : ""}" style="--pc:${c}"><span>${esc(h.depts[0].slice(0,1))}</span></div>` });
+}
+function popupHtml(h){
+  const b = BOOK_TXT[h.booking] || BOOK_TXT.walkin;
+  return `<div class="pop"><h4>${esc(h.name)}</h4>
+    <p>${h.depts.map(d => `${esc(d)} · ${esc(deptVi(d))}`).join(", ")}</p>
+    ${h.hours ? `<p>${esc(h.hours)}${h.hoursVi ? `<br>${esc(h.hoursVi)}` : ""}</p>` : ""}
+    <p>${esc(b[0])} · ${esc(b[1])}</p>
+    <p>${esc(walk(h).txt)}</p>
+    <div class="pbtns"><a class="pri" href="${kakaoTo(h)}" target="_blank" rel="noopener">Chỉ đường · 카카오맵</a>
+    <a href="${googleTo(h)}" target="_blank" rel="noopener">Google Maps</a>
+    ${h.phone ? `<a href="tel:${esc(h.phone.replace(/[^0-9+]/g,""))}">Gọi · 전화</a>` : ""}</div></div>`;
+}
+function visible(){ return H.filter(h => filter === "all" || h.depts.includes(filter)); }
+
+function renderFilters(){
+  const ds = ["all", ...new Set([...MAPDEPTS.map(x => x[0]), ...H.flatMap(h => h.depts)])];
+  $("#filters").innerHTML = ds.map(d => d === "all"
+    ? `<button data-f="all" aria-pressed="${filter === "all"}">Tất cả<small class="ko">전체</small></button>`
+    : `<button data-f="${esc(d)}" aria-pressed="${filter === d}">${esc(deptVi(d))}<small class="ko">${esc(d)}</small></button>`).join("");
+}
+function renderList(){
+  const v = visible().map(h => ({ h, w: walk(h) })).sort((a, b) => a.w.m - b.w.m);
+  if(!v.length){
+    const q = filter === "all" ? "병원" : filter;
+    $("#hospList").innerHTML = `<li class="empty" style="display:block">Nhóm chưa có ${esc(filter === "all" ? "bệnh viện" : deptVi(filter))} nào trong danh sách. <a href="${mapUrl(AREA + " " + q)}" target="_blank" rel="noopener">Tìm trên Kakao Map</a><br><span class="ko">아직 확인된 ${esc(q)} 정보가 없어요. 카카오맵에서 찾아보세요</span></li>`;
+    return;
+  }
+  $("#hospList").innerHTML = v.map(({ h, w }) => {
+    const b = BOOK_TXT[h.booking] || BOOK_TXT.walkin;
+    return `<li data-i="${h.i}" class="${h.i === selected ? "sel" : ""}">
+      <div><button class="hname" data-sel="${h.i}"><h3>${esc(h.name)}</h3></button><span class="dvi">${h.depts.map(d => `${esc(d)} · ${esc(deptVi(d))}`).join(", ")}</span></div>
+      <a class="maplink" href="${kakaoTo(h)}" target="_blank" rel="noopener">Chỉ đường<span class="ko"> 길찾기</span></a>
+      <div class="meta">
+        ${h.example ? '<span class="chip ex">Ví dụ · 예시</span>' : ""}
+        <span class="chip">${esc(w.txt)}</span>
+        <span class="chip">${esc(b[0])} · ${esc(b[1])}</span>
+        ${h.hours ? `<span class="chip">${esc(h.hours)}</span>` : ""}
+        ${h.saturday ? '<span class="chip">Có khám thứ Bảy · 토요일 진료</span>' : ""}
+        ${h.vietnamese ? '<span class="chip vn">Có tiếng Việt · 베트남어 가능</span>' : ""}
+      </div></li>`;
+  }).join("");
+}
+function renderMap(fit){
+  if(!map) return;
+  const v = new Set(visible().map(h => h.i));
+  markers.forEach((mk, i) => {
+    const on = v.has(i);
+    if(on && !map.hasLayer(mk)) mk.addTo(map);
+    if(!on && map.hasLayer(mk)) mk.remove();
+    mk.setIcon(pinIcon(H[i], i === selected));
+    mk.setPopupContent(popupHtml(H[i]));
+  });
+  if(fit){
+    const pts = [...v].map(i => [H[i].lat, H[i].lng]);
+    pts.push([origin.lat, origin.lng]);
+    if(pts.length > 1) map.fitBounds(pts, { padding:[36,36], maxZoom:17 });
+    else map.setView([origin.lat, origin.lng], SITE.zoom);
+  }
+}
+function render(fit = true){ renderFilters(); renderList(); renderMap(fit); }
+
+function selectH(i){
+  selected = i;
+  renderList(); renderMap(false);
+  if(map){ map.setView([H[i].lat, H[i].lng], Math.max(map.getZoom(), 16)); markers[i].openPopup(); }
+  $("#map").scrollIntoView({ block:"nearest" });
+}
+function setFilter(d){ filter = d; selected = -1; if(map) map.closePopup(); render(true); }
+
+function initMap(){
+  if(typeof L === "undefined"){ $("#mapmsg").textContent = "Không tải được bản đồ. 지도를 불러오지 못했어요."; return; }
+  map = L.map("map", { scrollWheelZoom:false }).setView([SITE.school.lat, SITE.school.lng], SITE.zoom);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  L.marker([SITE.school.lat, SITE.school.lng], { interactive:false, keyboard:false,
+    icon: L.divIcon({ className:"", iconSize:null, html:`<span class="school">🎓 ${esc(SITE.school.name)}</span>` }) }).addTo(map);
+  markers = H.map(h => L.marker([h.lat, h.lng], { icon: pinIcon(h, false), title: h.name })
+    .bindPopup(popupHtml(h)).on("click", () => { selected = h.i; renderList(); }));
+}
+
+$("#filters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if(b) setFilter(b.dataset.f); });
+$("#hospList").addEventListener("click", e => { const b = e.target.closest("[data-sel]"); if(b) selectH(+b.dataset.sel); });
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-map]"); if(!b) return;
+  goTo(ids.indexOf("hospitals")); setFilter(b.dataset.map);
+});
+$("#locate").addEventListener("click", () => {
+  if(!navigator.geolocation){ $("#mapmsg").textContent = "Thiết bị không hỗ trợ định vị. 위치 기능을 쓸 수 없어요."; return; }
+  $("#mapmsg").textContent = "Đang tìm vị trí… 위치 찾는 중";
+  navigator.geolocation.getCurrentPosition(pos => {
+    origin = { lat: pos.coords.latitude, lng: pos.coords.longitude, me: true };
+    if(map){
+      if(meMarker) meMarker.remove();
+      meMarker = L.marker([origin.lat, origin.lng], { interactive:false, icon: L.divIcon({ className:"", iconSize:[16,16], html:'<div class="me"></div>' }) }).addTo(map);
+    }
+    $("#mapmsg").textContent = "Đã sắp xếp theo khoảng cách từ chỗ bạn. 내 위치에서 가까운 순서예요.";
+    render(true);
+  }, () => {
+    $("#mapmsg").textContent = "Không lấy được vị trí. Hãy cho phép quyền vị trí. 위치 권한을 허용해 주세요.";
+  }, { enableHighAccuracy:true, timeout:10000 });
+});
+window.onSlide = id => { if(id === "hospitals" && map) setTimeout(() => map.invalidateSize(), 250); };
+initMap();
+render(true);
+
+/* ── 보여 주기 모드 ── */
+const show = $("#show");
+let lastFocus = null;
+function openShow(ko, vi){
+  lastFocus = document.activeElement;
+  $("#showKo").textContent = ko;
+  $("#showVi").textContent = vi;
+  show.classList.add("on");
+  $("#showClose").focus();
+}
+function closeShow(){ show.classList.remove("on"); if(lastFocus) lastFocus.focus(); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ko]"); if(b) openShow(b.dataset.ko, b.dataset.vi);
+});
+$("#showClose").addEventListener("click", closeShow);
+
+/* ── 슬라이드 이동 ── */
+const deck = $("#deck");
+const slides = [...document.querySelectorAll(".slide")];
+const ids = slides.map(s => s.id);
+const tabMap = { find:"find", hospitals:"find", book:"book", register:"register", visit:"visit", help:"help" };
+$("#dots").innerHTML = slides.map((s,i) => `<button aria-label="${i+1}/${slides.length}"></button>`).join("");
+const dots = [...document.querySelectorAll("#dots button")];
+let cur = 0;
+
+function goTo(i, smooth = true){
+  i = Math.max(0, Math.min(slides.length - 1, i));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  deck.scrollTo({ left: i * deck.clientWidth, behavior: smooth && !reduce ? "smooth" : "auto" });
+  setCur(i);
+}
+function setCur(i){
+  cur = i;
+  dots.forEach((d,k) => d.setAttribute("aria-current", k === i));
+  $("#prev").disabled = i === 0;
+  $("#next").disabled = i === slides.length - 1;
+  if(window.onSlide) window.onSlide(ids[i]);
+  const t = tabMap[ids[i]];
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.go === t));
+  if(location.hash.slice(1) !== ids[i]) history.replaceState(null, "", i === 0 ? location.pathname + location.search : "#" + ids[i]);
+}
+
+let st;
+deck.addEventListener("scroll", () => {
+  clearTimeout(st);
+  st = setTimeout(() => {
+    const i = Math.round(deck.scrollLeft / deck.clientWidth);
+    if(i !== cur) setCur(i);
+  }, 90);
+}, { passive:true });
+
+$("#prev").addEventListener("click", () => goTo(cur - 1));
+$("#next").addEventListener("click", () => goTo(cur + 1));
+dots.forEach((d,i) => d.addEventListener("click", () => goTo(i)));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => goTo(ids.indexOf(b.dataset.go))));
+
+document.addEventListener("keydown", e => {
+  if(show.classList.contains("on")){ if(e.key === "Escape") closeShow(); return; }
+  if(e.target.closest("input")) return;
+  if(e.key === "ArrowRight") goTo(cur + 1);
+  if(e.key === "ArrowLeft") goTo(cur - 1);
+});
+
+function fromHash(){
+  const i = ids.indexOf(location.hash.slice(1));
+  goTo(i < 0 ? 0 : i, false);
+}
+window.addEventListener("hashchange", fromHash);
+window.addEventListener("resize", () => deck.scrollTo({ left: cur * deck.clientWidth }));
+fromHash();
+</script>
+</body>
+</html>

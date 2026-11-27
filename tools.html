@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>팀용 도구 · QR 포스터와 좌표 찾기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+:root{--bg:#F6F2EA;--card:#FFFDF8;--ink:#14233B;--muted:#5F6B7D;--line:#E4DDD0;--blue:#1F5FA0;--accent:#EC7B42;
+  --font:"Be Vietnam Pro","Noto Sans KR",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR",var(--font);word-break:keep-all}
+main{max-width:980px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:1.6rem;margin:0 0 6px;letter-spacing:-.02em}
+.intro{color:var(--muted);margin:0 0 28px;line-height:1.6}
+section.tool{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:22px}
+h2{font-size:1.15rem;margin:0 0 6px}
+.desc{color:var(--muted);font-size:.92rem;margin:0 0 16px;line-height:1.55}
+label{font-size:.85rem;font-weight:500;display:block;margin-bottom:6px}
+input[type=url]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:10px 18px;cursor:pointer;background:var(--ink);color:#F6F2EA}
+button.sec{background:#E1E9F2;color:var(--blue)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.posterbox{margin-top:20px;overflow:auto;border:1px dashed var(--line);border-radius:12px;padding:16px;background:#EDE8DE}
+#map{height:420px;border-radius:12px;border:1px solid var(--line)}
+.out{margin-top:12px;background:#14233B;color:#F6F2EA;border-radius:12px;padding:14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;white-space:pre-wrap;min-height:3em}
+
+/* ── 포스터 (A4) ── */
+.poster{width:210mm;height:297mm;background:#F6F2EA;color:#14233B;font-family:"Noto Sans KR",var(--font);display:flex;flex-direction:column;margin:0 auto;box-shadow:0 4px 18px rgba(20,35,59,.18);overflow:hidden}
+.p-top{background:#14233B;color:#F6F2EA;padding:11mm 15mm 9mm}
+.p-top small{font-size:4.6mm;opacity:.72}
+.p-top h3{font-size:12.6mm;line-height:1.12;margin:3mm 0 0;letter-spacing:-.3mm;font-weight:700}
+.p-top p{font-family:var(--font);font-size:6.2mm;margin:3.5mm 0 0;color:#F7B48E}
+.p-mid{display:flex;gap:10mm;align-items:center;padding:7mm 15mm 5mm}
+.p-qr{width:58mm;height:58mm;background:#fff;border-radius:4mm;padding:2.5mm;flex:0 0 auto}
+.p-qr svg{width:100%;height:100%;display:block}
+.p-mid h4{font-size:8.6mm;margin:0;line-height:1.25}
+.p-mid h4 span{display:block;font-family:var(--font);font-size:5.4mm;color:#5F6B7D;font-weight:400;margin-top:2mm}
+.p-mid .steps{margin-top:5mm;font-size:4.6mm;color:#1F5FA0}
+.p-card{margin:0 15mm;background:#FFFDF8;border:.4mm solid #E4DDD0;border-radius:5mm;padding:5mm 7mm 3mm;flex:1}
+.p-card h5{margin:0 0 2mm;font-size:5.6mm}
+.p-card h5 span{font-weight:400;color:#5F6B7D;font-size:4.6mm;margin-left:2mm;font-family:var(--font)}
+.p-card table{width:100%;border-collapse:collapse}
+.p-card td{padding:1.15mm 0;border-top:.25mm solid #E4DDD0;vertical-align:middle}
+.p-card td b{display:block;font-size:4.4mm}
+.p-card td span{display:block;font-family:var(--font);font-size:3.5mm;color:#5F6B7D}
+.p-card td.ar{width:9mm;text-align:center;color:#EC7B42;font-size:6mm}
+.p-card td:last-child b{color:#1F5FA0}
+.p-foot{display:flex;justify-content:space-between;align-items:center;padding:4.5mm 15mm 6mm;font-size:4.4mm}
+.p-foot b{font-size:7.6mm;color:#B3261E;margin-right:3mm}
+.p-foot .who{color:#5F6B7D;font-size:3.9mm;text-align:right}
+.p-url{font-size:3.2mm;color:#5F6B7D;margin-top:1.5mm;word-break:break-all}
+
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  main>*:not(#posterTool),#posterTool>*:not(.posterbox){display:none!important}
+  main{padding:0;max-width:none}
+  section.tool{border:0;padding:0;margin:0;background:none}
+  .posterbox{border:0;padding:0;margin:0;background:none;overflow:visible}
+  .poster{box-shadow:none}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>팀용 도구</h1>
+  <p class="intro">학생들에게 공유하지 않는 페이지예요. QR 포스터를 만들고, 병원 좌표를 찾을 때 쓰세요.</p>
+
+  <section class="tool" id="posterTool">
+    <h2>1. QR 포스터 만들기</h2>
+    <p class="desc">이 사이트 주소가 자동으로 들어가 있어요. 그대로 두면 QR을 찍었을 때 안내 페이지가 열립니다. 병원 정보를 고쳐도 주소는 같으니 QR을 다시 만들 필요가 없어요.</p>
+    <label for="url">QR에 넣을 주소</label>
+    <input type="url" id="url">
+    <div class="row">
+      <button id="print">포스터 인쇄 · PDF 저장</button>
+      <button class="sec" id="png">QR 이미지만 저장 (PNG)</button>
+    </div>
+    <div class="posterbox">
+      <div class="poster" id="poster">
+        <div class="p-top"><small>동서대학교 베트남 신입 유학생용 · Dành cho tân sinh viên Việt Nam</small>
+          <h3>아플 때 병원 이용<br>한눈에 보기</h3><p>Hướng dẫn đi khám bệnh ở Busan</p></div>
+        <div class="p-mid"><div class="p-qr" id="pqr"></div>
+          <div><h4>QR을 찍으면<br>베트남어 안내<span>Quét mã để xem hướng dẫn<br>bằng tiếng Việt</span></h4>
+          <div class="steps">병원 찾기 › 예약 › 접수 › 진료 · 학교 근처 병원 지도</div>
+          <div class="p-url" id="purl"></div></div></div>
+        <div class="p-card"><h5>어디가 아파요?<span>Bạn bị đau ở đâu?</span></h5><table id="ptable"></table></div>
+        <div class="p-foot"><div><b>119</b>위급하면 바로 · Khẩn cấp: gọi 119</div><div class="who">동서대학교 국제교류센터<br>베트남 유학생회</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool">
+    <h2>2. 병원 좌표 찾기</h2>
+    <p class="desc">지도에서 병원 건물을 누르면 좌표가 나와요. 아래 상자의 내용을 복사해서 <b>data/hospitals.js</b>의 병원 목록에 붙여 넣고 이름·진료과·시간을 고치면 됩니다. 학교 위치(SITE.school)도 이 방법으로 정확히 맞춰 주세요.</p>
+    <div id="map"></div>
+    <div class="out" id="out">지도를 눌러 보세요.</div>
+    <div class="row"><button class="sec" id="copy">복사하기</button></div>
+  </section>
+</main>
+
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="data/hospitals.js"></script>
+<script>
+const ROWS = [
+  ["감기 · 열 · 기침","Cảm, sốt, ho","내과","Nội khoa"],
+  ["배 아픔 · 설사","Đau bụng, tiêu chảy","내과","Nội khoa"],
+  ["목 · 코 · 귀","Họng, mũi, tai","이비인후과","Tai Mũi Họng"],
+  ["피부 가려움 · 두드러기","Ngứa, nổi mẩn da","피부과","Da liễu"],
+  ["다침 · 삠 · 허리 통증","Bị thương, bong gân, đau lưng","정형외과","Chấn thương chỉnh hình"],
+  ["이 · 잇몸","Đau răng, lợi","치과","Nha khoa"],
+  ["눈 충혈 · 눈 아픔","Đỏ mắt, đau mắt","안과","Nhãn khoa (Mắt)"],
+  ["생리 · 여성 건강","Kinh nguyệt, sức khỏe phụ nữ","산부인과","Sản phụ khoa"],
+  ["잠을 못 자요 · 마음이 힘들어요","Mất ngủ, căng thẳng","정신건강의학과","Sức khỏe tâm thần"]
+];
+document.getElementById("ptable").innerHTML = ROWS.map(r =>
+  `<tr><td><b>${r[0]}</b><span>${r[1]}</span></td><td class="ar">›</td><td><b>${r[2]}</b><span>${r[3]}</span></td></tr>`).join("");
+
+// 사이트 주소: tools.html 을 뺀 같은 폴더 주소
+const base = location.href.replace(/[#?].*$/, "").replace(/tools\.html$/, "");
+const urlInput = document.getElementById("url");
+urlInput.value = base;
+
+let qr;
+function makeQR(){
+  qr = qrcode(0, "M");
+  qr.addData(urlInput.value.trim() || base);
+  qr.make();
+  document.getElementById("pqr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  document.getElementById("purl").textContent = urlInput.value.trim();
+}
+urlInput.addEventListener("input", makeQR);
+makeQR();
+
+document.getElementById("print").addEventListener("click", () => window.print());
+document.getElementById("png").addEventListener("click", () => {
+  const n = qr.getModuleCount(), cell = 24, m = 2, size = (n + m * 2) * cell;
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+  g.fillStyle = "#14233B";
+  for(let r = 0; r < n; r++) for(let k = 0; k < n; k++)
+    if(qr.isDark(r, k)) g.fillRect((k + m) * cell, (r + m) * cell, cell, cell);
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png"); a.download = "QR_병원안내.png"; a.click();
+});
+
+// 좌표 찾기
+const map = L.map("map").setView([SITE.school.lat, SITE.school.lng], 16);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+L.marker([SITE.school.lat, SITE.school.lng]).addTo(map).bindTooltip("현재 SITE.school 위치");
+HOSPITALS.forEach(h => L.circleMarker([h.lat, h.lng], { radius: 7, color: "#EC7B42" }).addTo(map).bindTooltip(h.name));
+let pick;
+const out = document.getElementById("out");
+map.on("click", e => {
+  const lat = e.latlng.lat.toFixed(5), lng = e.latlng.lng.toFixed(5);
+  if(pick) pick.remove();
+  pick = L.circleMarker(e.latlng, { radius: 9, color: "#1F5FA0", fillOpacity: .6 }).addTo(map);
+  out.textContent =
+`  {
+    name: "병원 이름",
+    dept: ["내과"],
+    lat: ${lat}, lng: ${lng},
+    address: "",
+    phone: "",
+    hours: "평일 9:00–18:00",
+    hoursVi: "T2–T6 9:00–18:00",
+    booking: "walkin",
+    saturday: false,
+    vietnamese: false,
+    checked: "${new Date().toISOString().slice(0, 10)}"
+  },`;
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(out.textContent); document.getElementById("copy").textContent = "복사했어요"; }
+  catch(e) { document.getElementById("copy").textContent = "직접 선택해서 복사하세요"; }
+  setTimeout(() => document.getElementById("copy").textContent = "복사하기", 1800);
+});
+</script>
+</body>
+</html>
